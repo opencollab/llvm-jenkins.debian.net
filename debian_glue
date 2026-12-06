@@ -126,24 +126,6 @@ PBUILDER_HOOKDIR=/home/jenkins/llvm-jenkins.debian.net.git/pbuilder-hookdir/
 # Not upstream config: this file is sourced as shell by the
 # jenkins-debian-glue scripts on the host, so it can also carry node fixups.
 #
-# On the s390x node (llvm04) /srv/repository is a separate filesystem and has
-# been seen unmounted (2026-08-05): every build then succeeds but the final
-# deploy bails out with
-# "Error: repository /srv/repository/<suite> does not exist."
-# Remount it here, before the build starts, so the publish step finds it.
-# Needs an /etc/fstab entry for /srv/repository on the node; jenkins already
-# has sudo for cowbuilder. A pbuilder hook cannot do this job -- hooks run
-# inside the chroot, where neither the mount point nor the fstab entry exist.
-if [ "$(dpkg --print-architecture 2>/dev/null)" = "s390x" ] \
-   && ! mountpoint -q /srv/repository 2>/dev/null; then
-    echo "WARNING: /srv/repository is not mounted; attempting to mount it"
-    if sudo -n mount /srv/repository; then
-        echo "INFO: mounted /srv/repository"
-    else
-        echo "WARNING: could not mount /srv/repository - the final deploy will bail out"
-    fi
-fi
-
 # The arm64 agents are provisioned per build (random-suffix names, workspace
 # under /tmp) and /srv/repository comes up root-owned (2026-08-04..08): the
 # build succeeds but every publish-step reprepro call dies with
@@ -169,6 +151,45 @@ if [ "$(dpkg --print-architecture 2>/dev/null)" = "arm64" ] \
         fi
     fi
     unset need_chown
+fi
+
+# The publish step (reprepro_wrapper) runs only after the build, 1-2 h in, and
+# bails out with "Error: repository /srv/repository/<suite> does not exist."
+# when the per-suite tree is missing. Settle it here, before the build starts.
+#  - llvm02/03/04 (s390x) mount llvm01's /srv/repository over sshfs. It used to
+#    be "user,noauto": never mounted after a reboot or a dropped connection
+#    (llvm04 2026-08-05, again 2026-12-05 after its 24.04 upgrade). Since
+#    2026-12-06 all three have an x-systemd.automount+reconnect fstab entry,
+#    so touching the path mounts it; for an old-style entry try "mount" as
+#    jenkins (allowed by "user"), then sudo. If it stays unmounted, fail now -- creating the tree on the
+#    root filesystem underneath the mount point would publish nowhere.
+#  - /srv/repository is a plain directory (llvm01, amd64, arm64): create the
+#    missing suite directory. jdg then generates conf/distributions itself.
+# Only in build-and-provide-package (the one script defining reprepro_wrapper,
+# and bailout); runs after the arm64 chown above so mkdir can succeed there.
+# A pbuilder hook cannot do this job -- hooks run inside the chroot.
+if declare -F reprepro_wrapper >/dev/null 2>&1 \
+   && [ -n "${REPOSITORY:-}" ] && [ "${REPOSITORY#/srv/repository/}" != "$REPOSITORY" ]; then
+    if awk '$1 !~ /^#/ && ($2 == "/srv/repository" || $2 == "/srv/repository/") { found=1 } END { exit !found }' /etc/fstab 2>/dev/null; then
+        # Triggers the automount; also fails on a dead sshfs ("Transport
+        # endpoint is not connected"), which a lazy unmount clears.
+        if ! ls /srv/repository/ >/dev/null 2>&1 && mountpoint -q /srv/repository 2>/dev/null; then
+            echo "WARNING: /srv/repository is a dead mount; unmounting it"
+            fusermount -u -z /srv/repository 2>/dev/null || sudo -n umount -l /srv/repository || true
+        fi
+        if ! mountpoint -q /srv/repository 2>/dev/null; then
+            echo "WARNING: /srv/repository is in fstab but not mounted; attempting to mount it"
+            mount /srv/repository 2>/dev/null || sudo -n mount /srv/repository || true
+        fi
+        if ! mountpoint -q /srv/repository 2>/dev/null || ! ls /srv/repository/ >/dev/null 2>&1; then
+            bailout 1 "Error: /srv/repository is not mounted on $(hostname) and could not be mounted - not starting a build that cannot be published."
+        fi
+    fi
+    if [ ! -d "$REPOSITORY" ]; then
+        echo "WARNING: $REPOSITORY does not exist on $(hostname); creating it"
+        mkdir -p "$REPOSITORY" \
+            || bailout 1 "Error: could not create $REPOSITORY on $(hostname) - not starting a build that cannot be published."
+    fi
 fi
 
 # Real arch list for generate-reprepro-codename, whose "amd64 i386 source" default
