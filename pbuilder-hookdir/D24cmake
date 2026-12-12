@@ -6,12 +6,13 @@ set -ex
 cd /tmp/
 # LLVM requires CMake >= 3.31 since 2026-11-19 (eb9bb7d826f8). Older CMake
 # (< 3.23) also fails to parse the tablegen/mlir-src-sharder depfiles since
-# e9d7fb7b2bcc dropped the fallback.
+# e9d7fb7b2bcc dropped the fallback. bookworm (3.25) lacks
+# $<BUILD_LOCAL_INTERFACE:...> (CMake >= 3.26), used by AddLLVM/AddMLIR.
 VER=3.31.12
 apt-get install --yes --no-install-recommends --force-yes curl libssl-dev
 DIST=$(lsb_release -sc)
 ID=$(lsb_release -is| awk '{print tolower($0)}')
-if test "$DIST" = "focal" -o "$DIST" = "jammy" -o "$DIST" = "xenial" -o "$DIST" = "bionic" -o "$DIST" = "buster" -o "$DIST" = "bullseye"; then
+if test "$DIST" = "focal" -o "$DIST" = "jammy" -o "$DIST" = "xenial" -o "$DIST" = "bionic" -o "$DIST" = "buster" -o "$DIST" = "bullseye" -o "$DIST" = "bookworm"; then
 	ARCH=$(uname -m)
 	if test "$ARCH" = "i686"; then
 		ARCH="i386"

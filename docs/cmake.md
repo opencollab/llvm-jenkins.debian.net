@@ -12,8 +12,10 @@ drops one in `/tmp/cmake` inside the build chroot, and `debian/rules` uses
 | 2026-11-23 | `e9d7fb7b2bcc` (#244383): drops the `CMAKE_VERSION VERSION_LESS 3.23` depfile fallback in `TableGen.cmake` / `AddMLIR.cmake` | CMake < 3.23 fails silently in `cmake -E cmake_transform_depfile` after `mlir-src-sharder` (`FAILED: .../SPIRVOpDefinitions.N.cpp`, `CIROpDefinitions.N.cpp`, no error message) |
 
 Distro CMake versions: bullseye 3.18, focal 3.16, jammy 3.22, bookworm 3.25,
-noble 3.28, trixie 3.31. The hook covers bullseye, focal and jammy (and the
-retired buster/bionic/xenial).
+noble 3.28, trixie 3.31. The hook covers bullseye, focal, jammy and bookworm
+(and the retired buster/bionic/xenial). bookworm was added on 2026-12-12: its
+3.25 lacks `$<BUILD_LOCAL_INTERFACE:...>` (CMake >= 3.26), which AddLLVM/AddMLIR
+now use (`Expression did not evaluate to a known generator expression`).
 
 ## Where the tarballs live
 
