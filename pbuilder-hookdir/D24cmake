@@ -8,11 +8,14 @@ cd /tmp/
 # (< 3.23) also fails to parse the tablegen/mlir-src-sharder depfiles since
 # e9d7fb7b2bcc dropped the fallback. bookworm (3.25) lacks
 # $<BUILD_LOCAL_INTERFACE:...> (CMake >= 3.26), used by AddLLVM/AddMLIR.
+# noble (3.28) configures, but ignores TRANSITIVE_COMPILE_PROPERTIES
+# (CMake >= 3.30), which the generated-header ordering relies on since
+# 69d778b1640f/482a46014431: MLIR objects then compile before their .inc.
 VER=3.31.12
 apt-get install --yes --no-install-recommends --force-yes curl libssl-dev
 DIST=$(lsb_release -sc)
 ID=$(lsb_release -is| awk '{print tolower($0)}')
-if test "$DIST" = "focal" -o "$DIST" = "jammy" -o "$DIST" = "xenial" -o "$DIST" = "bionic" -o "$DIST" = "buster" -o "$DIST" = "bullseye" -o "$DIST" = "bookworm"; then
+if test "$DIST" = "focal" -o "$DIST" = "jammy" -o "$DIST" = "xenial" -o "$DIST" = "bionic" -o "$DIST" = "buster" -o "$DIST" = "bullseye" -o "$DIST" = "bookworm" -o "$DIST" = "noble"; then
 	ARCH=$(uname -m)
 	if test "$ARCH" = "i686"; then
 		ARCH="i386"
