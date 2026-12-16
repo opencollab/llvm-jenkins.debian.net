@@ -220,6 +220,14 @@ for d in $DISTRO; do
         echo "
              # Install necessary package to setup + run the testsuite
              apt update
+             # llvm-defaults must follow main: after a branch, the pocket only
+             # ships the next version and the unversioned clang becomes uninstallable.
+             DEFAULT_CLANG=\$(apt-cache depends clang 2>/dev/null | grep -m1 -o 'Depends: <\\?clang-[0-9]\\+' | grep -o 'clang-[0-9]\\+' || true)
+             if test -n \"\$DEFAULT_CLANG\" && ! apt-cache policy \"\$DEFAULT_CLANG\" | grep -q 'Candidate: [0-9]'; then
+                 echo \"E: llvm-defaults is stale: clang depends on \$DEFAULT_CLANG, which this apt.llvm.org pocket no longer ships.\"
+                 echo \"E: Bump LV in llvm-defaults (snapshot branch) to the current main version and run the llvm-defaults-*-source jobs.\"
+                 exit 1
+             fi
              echo \"Install $PKG\"
              apt install -y $PKG --no-install-recommends
              $CMD
