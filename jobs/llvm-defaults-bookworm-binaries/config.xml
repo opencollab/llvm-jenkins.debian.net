@@ -50,6 +50,8 @@
 export REPOSITORY=&quot;/srv/repository/bookworm&quot;
 export REPOS=llvm-toolchain-bookworm
 export SKIP_REMOVAL=true
+# agents only pull the hook checkout at boot: refresh it so PBUILDER_HOOKDIR is current
+(cd ~/llvm-jenkins.debian.net.git &amp;&amp; git pull --rebase --autostash -q) || echo &quot;W: could not refresh hooks&quot;
 /usr/bin/build-and-provide-package</command>
       <configuredLocalRules/>
     </hudson.tasks.Shell>
