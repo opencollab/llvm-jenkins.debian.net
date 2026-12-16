@@ -151,6 +151,16 @@ for dsc_file in /build/*.dsc; do
         fi
 
         echo "I: All required LLVM $LLVM_VERSION packages are available"
+
+        # llvm-defaults needs debhelper-compat (= 13); on focal only
+        # focal-backports has it (pbuilderrc adds the line). Backports is
+        # NotAutomatic (pin 100) and apt only looks at candidates, so
+        # without a pin debhelper stays at 12 and satisfydepends fails.
+        if [ "$DIST" = "focal" ]; then
+            printf 'Package: debhelper libdebhelper-perl\nPin: release a=focal-backports\nPin-Priority: 500\n' \
+                > /etc/apt/preferences.d/debhelper-backports
+            apt-cache policy debhelper | head -3
+        fi
         break  # Exit the loop after processing the first llvm-defaults .dsc file
     fi
 done
