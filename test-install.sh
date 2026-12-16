@@ -59,13 +59,24 @@ echo "VERSION = $VERSION"
 for d in $DISTRO; do
 
     MIRROR=""
+    KEYRING=""
     if echo "$DEBIAN_DISTRO" | grep -qw "$d"; then
         # deb.debian.org is failing too often
         MIRROR=http://cloudfront.debian.net/debian
+    elif echo "$UBUNTU_DISTRO" | grep -qw "$d"; then
+        # Name the mirror and keyring: debootstrap's gutsy script otherwise
+        # asks ubuntu-distro-info whether the suite is still supported, and
+        # on the arm64 agents it decides focal (ESM) is EOL, picks
+        # old-releases.ubuntu.com and the removed-keys keyring, and fails.
+        case "$(dpkg --print-architecture)" in
+            amd64|i386) MIRROR=http://archive.ubuntu.com/ubuntu ;;
+            *) MIRROR=http://ports.ubuntu.com/ubuntu-ports ;;
+        esac
+        KEYRING=--keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg
     fi
     if test ! -d $d.chroot; then
         echo "Create $d chroot"
-        sudo debootstrap $d $d.chroot $MIRROR
+        sudo debootstrap $KEYRING $d $d.chroot $MIRROR
     fi
     # Test mountedness, not the directory: dev/shm and dev/pts exist (empty)
     # in a fresh debootstrap chroot, so `test -e` would skip the mount and

@@ -42,7 +42,7 @@ sudo umount install-all/*.chroot/dev/shm || true
 sudo umount install-all/*.chroot/dev/pts || true
 sudo umount install-all/*.chroot/sys || true
 sudo /bin/rm -rf install-all || true
-cd ~/llvm-jenkins.debian.net.git/ &amp;&amp; git stash &amp;&amp; git pull &amp;&amp; git stash apply &amp;&amp; cd -
+cd ~/llvm-jenkins.debian.net.git/ &amp;&amp; git pull --autostash &amp;&amp; cd -
 
 mkdir -p install-all
 
