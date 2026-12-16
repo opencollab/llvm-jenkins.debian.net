@@ -26,8 +26,10 @@ for dsc_file in /build/*.dsc; do
         # lsb_release is not installed yet at this point, and in a sid chroot
         # os-release's VERSION_CODENAME carries the *testing* codename, which
         # does not exist on apt.llvm.org; /etc/debian_version is the only file
-        # that actually says sid.
-        if grep -q '/sid$' /etc/debian_version 2>/dev/null; then
+        # that actually says sid. Ubuntu's says "<debian-testing>/sid" too
+        # (noble: trixie/sid), so only trust it on Debian, or every Ubuntu
+        # suite pulls llvm from apt.llvm.org/unstable.
+        if [ "$ID" = "debian" ] && grep -q '/sid$' /etc/debian_version 2>/dev/null; then
             DIST="sid"
         fi
 
