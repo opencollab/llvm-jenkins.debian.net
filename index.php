@@ -484,7 +484,7 @@ file="llvm-toolchain-10_10.0.1~%2b%2b20210327072807%2bef32c611aa21-1~exp1~202103
 url="https://apt.llvm.org/unstable/pool/main/l/llvm-toolchain-10/$file"<br />
 sig_file="$url.asc"<br />
 wget --quiet https://apt.llvm.org/sigstore.public.key<br />
-./rekor verify --rekor_server https://rekor.sigstore.dev --signature $sig_file --public-key sigstore.public.key --artifact $url<br />
+./rekor verify --rekor_server https://rekor.sigstore.dev --type rekord --pki-format pgp --signature $sig_file --public-key sigstore.public.key --artifact $url<br />
 echo $?<br />
 </p>
 <br />

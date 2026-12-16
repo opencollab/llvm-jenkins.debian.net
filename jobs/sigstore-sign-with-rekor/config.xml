@@ -60,8 +60,8 @@ if ! grep $sign $ALREADY_PROCESS; then
     # hasn&apos;t been processed before, let&apos;s do it
     url=https://apt.llvm.org/$dist_path
     if  curl --output /dev/null --silent --head --fail $url; then
-        $REKOR_PATH upload --rekor_server https://rekor.sigstore.dev --signature $sign --public-key ~/sigstore.public.key --artifact $url
-        $REKOR_PATH verify --rekor_server https://rekor.sigstore.dev --signature $sign --public-key ~/sigstore.public.key --artifact $url
+        $REKOR_PATH upload --rekor_server https://rekor.sigstore.dev --type rekord --pki-format pgp --signature $sign --public-key ~/sigstore.public.key --artifact $url
+        $REKOR_PATH verify --rekor_server https://rekor.sigstore.dev --type rekord --pki-format pgp --signature $sign --public-key ~/sigstore.public.key --artifact $url
         scp -o StrictHostKeyChecking=accept-new $sign apt@apt-origin.llvm.org:/data/apt/www/$dist_path.asc
         echo $sign &gt;&gt; $ALREADY_PROCESS
     else 
