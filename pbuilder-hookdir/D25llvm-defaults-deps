@@ -155,10 +155,20 @@ for dsc_file in /build/*.dsc; do
         echo "I: All required LLVM $LLVM_VERSION packages are available"
 
         # llvm-defaults needs debhelper-compat (= 13); on focal only
-        # focal-backports has it (pbuilderrc adds the line). Backports is
-        # NotAutomatic (pin 100) and apt only looks at candidates, so
-        # without a pin debhelper stays at 12 and satisfydepends fails.
+        # focal-backports has it. pbuilderrc adds that line, but only to base
+        # images created after it did: an older base.cow keeps the sources it
+        # was debootstrapped with (the refresh has no --override-config), so
+        # add it here from the chroot's own mirror when it is missing.
+        # Backports is NotAutomatic (pin 100) and apt only looks at
+        # candidates, so without a pin debhelper stays at 12 and
+        # satisfydepends fails.
         if [ "$DIST" = "focal" ]; then
+            if ! grep -rqs 'focal-backports' /etc/apt/sources.list /etc/apt/sources.list.d/; then
+                FOCAL_MIRROR=$(awk '$1 == "deb" && $3 == "focal" {print $2; exit}' /etc/apt/sources.list)
+                echo "I: focal-backports missing from this base image, adding it from $FOCAL_MIRROR"
+                echo "deb $FOCAL_MIRROR focal-backports main universe" > /etc/apt/sources.list.d/focal-backports.list
+                apt-get update
+            fi
             printf 'Package: debhelper libdebhelper-perl\nPin: release a=focal-backports\nPin-Priority: 500\n' \
                 > /etc/apt/preferences.d/debhelper-backports
             apt-cache policy debhelper | head -3
