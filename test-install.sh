@@ -208,7 +208,14 @@ for d in $DISTRO; do
          if apt-cache show software-properties-common &>/dev/null; then
              apt install -y software-properties-common
          fi
-         wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc
+         # No -q and no pipe into tee: set -e only sees tee's status, so a
+         # failed download used to leave an empty key and apt then reported
+         # NO_PUBKEY 15CF4D18AF4F7421 (focal on arm64, 2026-12-16).
+         wget --tries=3 -O /etc/apt/trusted.gpg.d/apt.llvm.org.asc https://apt.llvm.org/llvm-snapshot.gpg.key
+         if ! grep -q 'BEGIN PGP PUBLIC KEY BLOCK' /etc/apt/trusted.gpg.d/apt.llvm.org.asc; then
+             echo 'E: the apt.llvm.org key download returned no key'
+             exit 1
+         fi
     " > $d-script.sh
 
     if test "$d" == "jammy"; then
@@ -290,11 +297,24 @@ for d in $DISTRO; do
          exit 1
      fi
      echo \"Using lit: \$LIT_PATH\"
+     # LLVM's exported AddLLVM.cmake includes CheckLinkerFlag (CMake >= 3.18),
+     # and focal ships 3.16: plugins_newpm fails to configure. Use the CMake
+     # tarball D24cmake builds with when the suite's own is older than 3.20.
+     CMAKE=cmake
+     CMAKE_SYS_VER=\$(cmake --version | sed -n 's/^cmake version //p')
+     if dpkg --compare-versions \"\$CMAKE_SYS_VER\" lt 3.20; then
+         CMAKE_VER=3.31.12
+         wget -nv --tries=3 -O /tmp/cmake.tar.gz https://github.com/opencollab/llvm-jenkins.debian.net/releases/download/cmake-\$CMAKE_VER/cmake-\$CMAKE_VER-Linux-\$(uname -m).tar.gz
+         rm -rf /tmp/cmake-\$CMAKE_VER
+         tar -C /tmp -xzf /tmp/cmake.tar.gz
+         CMAKE=/tmp/cmake-\$CMAKE_VER/bin/cmake
+     fi
+     \$CMAKE --version
      rm -rf check
      git clone https://github.com/opencollab/llvm-toolchain-integration-test-suite.git check
      cd check
      mkdir build && cd build &&
-     cmake -DLIT=\$LIT_PATH \
+     \$CMAKE -DLIT=\$LIT_PATH \
           -DCLANG_BINARY=/usr/bin/clang-$v \
           -DCLANGD_BINARY=/usr/bin/clangd-$v \
           -DCLANGXX_BINARY=/usr/bin/clang++-$v \
