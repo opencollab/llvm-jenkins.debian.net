@@ -43,7 +43,12 @@ for dsc_file in /build/*.dsc; do
 
                 # Install required packages for adding repositories
                 apt-get update
-                apt-get install -y --no-install-recommends ca-certificates gnupg wget lsb-release software-properties-common 2>/dev/null || true
+                # One at a time: a name the suite lacks (software-properties-common
+                # is gone from trixie) must not take ca-certificates down with it,
+                # or apt cannot follow apt.llvm.org's http->https redirect.
+                for pkg in ca-certificates gnupg wget lsb-release; do
+                    apt-get install -y --no-install-recommends "$pkg" || echo "W: could not install $pkg"
+                done
 
                 # Ensure ca-certificates are properly configured
                 update-ca-certificates 2>/dev/null || true
@@ -70,12 +75,12 @@ for dsc_file in /build/*.dsc; do
                 # snapshot major; a released/qualification major lives in the
                 # versioned suite. Add every suite that actually exists —
                 # probe first, because an apt-get update 404 aborts the build.
-                # trusted=yes bypasses SSL certificate issues in the build
-                # environment; the GPG key provides the actual security.
+                # trusted=yes only skips the GPG check (the key may not have
+                # been fetched); TLS still needs ca-certificates from above.
                 : > /etc/apt/sources.list.d/llvm.list
                 for suite in "$REPO_COMPONENT" "$REPO_COMPONENT-$LLVM_VERSION"; do
                     if wget -q --no-check-certificate --spider "https://apt.llvm.org/$REPO_DIST/dists/$suite/Release"; then
-                        echo "deb [trusted=yes] http://apt.llvm.org/$REPO_DIST/ $suite main" >> /etc/apt/sources.list.d/llvm.list
+                        echo "deb [trusted=yes] https://apt.llvm.org/$REPO_DIST/ $suite main" >> /etc/apt/sources.list.d/llvm.list
                     else
                         echo "W: suite $suite does not exist on apt.llvm.org/$REPO_DIST, skipping"
                     fi
