@@ -477,8 +477,14 @@ apt-get install libllvmlibc-<?=$devBranch?>-dev
 <div id="sigstore" class="rel_section">Verification using sigstore</div>
 
 <div class="rel_boxtext">
-Source, Debian tarballs and dsc files can be verified using <a href="https://sigstore.github.io/">sigstore/rekor</a>.<br />
-This can be done with "rekor verify":
+The source packages (.dsc files) are signed and recorded in the <a href="https://sigstore.github.io/">sigstore/rekor</a> transparency log.
+A .dsc lists the SHA-256 of its tarballs, so checking the .dsc also covers them (dpkg-source -x checks these sums when unpacking).<br />
+Get rekor-cli from its <a href="https://github.com/sigstore/rekor/releases">release page</a>:
+<p class="www_code">
+wget -O rekor https://github.com/sigstore/rekor/releases/latest/download/rekor-cli-linux-amd64<br />
+chmod +x rekor<br />
+</p>
+Then check a file with "rekor verify". The signatures are PGP, so pass --type rekord --pki-format pgp (recent rekor-cli releases assume x509 keys by default):
 <p class="www_code">
 file="llvm-toolchain-10_10.0.1~%2b%2b20210327072807%2bef32c611aa21-1~exp1~20210327183412.212.dsc"<br />
 url="https://apt.llvm.org/unstable/pool/main/l/llvm-toolchain-10/$file"<br />
@@ -489,7 +495,7 @@ echo $?<br />
 </p>
 <br />
 
-Or with "rekor search":
+Or list the log entries for a file with "rekor search". This only shows that entries exist; "rekor verify" is what checks the signature against our key:
 <p class="www_code">
 file="llvm-toolchain-10_10.0.1~++20210327072807+ef32c611aa21.orig.tar.xz"<br />
 url="https://apt.llvm.org/unstable/pool/main/l/llvm-toolchain-10/$file"<br />
