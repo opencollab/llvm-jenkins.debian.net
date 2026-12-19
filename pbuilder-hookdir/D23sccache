@@ -44,15 +44,35 @@ if test ! -s sccache || test ! -x sccache || ! timeout 30 ./sccache --version >/
     esac
 
     # Download the latest sccache release from GitHub.
+    # The API sometimes answers with minified (single-line) JSON; a line-based
+    # `grep tag_name | cut -f4` then returns the "url" field and the download
+    # 404s. Split on commas and extract the value explicitly instead.
     TAG=$(wget -qO- --no-check-certificate https://api.github.com/repos/mozilla/sccache/releases/latest \
-        | grep -m1 '"tag_name"' | cut -d'"' -f4)
+        | tr ',' '\n' | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)
+    case "$TAG" in
+        v[0-9]*) ;;
+        *)
+            echo "E: could not resolve the sccache release tag (got '$TAG')"
+            exit 1
+            ;;
+    esac
     echo "Downloading sccache $TAG for $triple"
-    time wget -O sccache.tar.gz --no-check-certificate \
-        "https://github.com/mozilla/sccache/releases/download/$TAG/sccache-$TAG-$triple.tar.gz"
-    tar -xzf sccache.tar.gz --strip-components=1 "sccache-$TAG-$triple/sccache"
+    # sccache is required: fail the build loudly rather than silently building
+    # without the cache (debian/rules would otherwise just skip it).
+    if ! time wget -O sccache.tar.gz --no-check-certificate \
+            "https://github.com/mozilla/sccache/releases/download/$TAG/sccache-$TAG-$triple.tar.gz" \
+        || ! tar -xzf sccache.tar.gz --strip-components=1 "sccache-$TAG-$triple/sccache"; then
+        echo "E: could not download/extract sccache $TAG for $triple"
+        rm -f sccache.tar.gz sccache
+        exit 1
+    fi
     rm -f sccache.tar.gz
 
     chmod +x sccache
+    if ! timeout 30 ./sccache --version; then
+        echo "E: the downloaded sccache $TAG for $triple does not run"
+        exit 1
+    fi
 fi
 if test "$ARCH" != "s390x"; then
     # We are in gcp, use the gcs storage
