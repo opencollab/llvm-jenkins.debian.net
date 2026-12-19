@@ -12,6 +12,22 @@ cd /opt/sccache/
 # (amd64's image happens to ship a 0666 sccache.log; make every arch self-healing.)
 chmod 777 /opt/sccache 2>/dev/null || true
 touch /opt/sccache/sccache.log 2>/dev/null && chmod 666 /opt/sccache/sccache.log 2>/dev/null || true
+# s390x is the one arch whose upstream sccache is a glibc (not static musl)
+# build, and since v0.17.0 it needs glibc >= 2.34, so it cannot start on older
+# releases. debian/rules already builds those without sccache
+# (SCCACHE_DISABLE_DISTRO -- keep both lists in sync), so sccache is not
+# required there: stop here, before the re-download block below, which would
+# otherwise delete the binary that the newer suites share through the
+# host-mounted /opt/sccache, and then fail its "does not run" check.
+if test "$ARCH" = "s390x"; then
+    CODENAME=$(. /etc/os-release && echo "$VERSION_CODENAME")
+    case "$CODENAME" in
+        stretch | buster | bullseye | xenial | bionic | focal)
+            echo "sccache not supported on $CODENAME/s390x (glibc < 2.34), debian/rules builds without it"
+            exit 0
+            ;;
+    esac
+fi
 # Re-download if the binary is missing, empty (a truncated/interrupted prior
 # download leaves a 0-byte stub on the persistent s390x host), not runnable, or
 # present-but-broken: a stale build whose ELF interpreter is gone runs as exit
