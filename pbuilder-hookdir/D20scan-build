@@ -8,8 +8,23 @@ if echo "$DEB_BUILD_OPTIONS" | grep "scan-build"; then
     wget --no-check-certificate -O - https://apt.llvm.org/llvm-snapshot.gpg.key|apt-key add -
     apt-get update
     # install the newest clang-tools the suites offer, so the yearly
-    # snapshot version bump (23 -> 24 -> ...) doesn't break this hook
-    tools=$(apt-cache pkgnames clang-tools- | grep -E '^clang-tools-[0-9]+$' | sort -t- -k3 -n | tail -1)
+    # snapshot version bump (23 -> 24 -> ...) doesn't break this hook.
+    # Skip the version being built: its debian/control has
+    # "Build-Conflicts: clang-<ver>" (the wasm build picks up an installed
+    # clang of the same version), so satisfydepends would remove it again
+    # and debian/rules would find no scan-build at all.
+    conflicting=$(sed -n 's/^Build-Conflicts://p' /build/*.dsc 2>/dev/null | tr ',' '\n' | sed -n 's/^ *clang-\([0-9][0-9]*\) *$/\1/p' | head -1)
+    if [ -n "$conflicting" ]; then
+        # the plain suite only carries the snapshot; the previous major
+        # lives in the versioned one
+        echo "deb http://apt.llvm.org/bookworm/ llvm-toolchain-bookworm-$((conflicting - 1)) main" >> /etc/apt/sources.list
+        apt-get update
+    fi
+    tools=$(apt-cache pkgnames clang-tools- | grep -E '^clang-tools-[0-9]+$' | grep -vx "clang-tools-${conflicting:-none}" | sort -t- -k3 -n | tail -1)
+    if [ -z "$tools" ]; then
+        echo "E: no clang-tools-N other than clang-tools-${conflicting} available for scan-build"
+        exit 1
+    fi
     apt-get install --yes --no-install-recommends --force-yes "$tools"
     # remove old artifacts
     rm -rf /tmp/scan-build-*
