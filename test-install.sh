@@ -268,6 +268,12 @@ for d in $DISTRO; do
     fi
     echo "
      set -e -v
+     # lldb looks up debug info on the debuginfod servers DEBUGINFOD_URLS
+     # names; LLVM 22 aborts (\"CachedFileStream was not committed\") when
+     # such a download fails halfway (upstream #184728, fixed on main by
+     # 6121ee7ed04d, not in 22.x). The testsuite must not depend on the
+     # network: keep debuginfod out of it.
+     unset DEBUGINFOD_URLS
      # Find lit. llvm-N-tools ships it as bin/lit (and /usr/bin/lit-N) since
      # LLVM 21; up to LLVM 20 it was the unwrapped build/utils/lit/lit.py.
      LIT_CANDIDATES='/usr/lib/llvm-$v/bin/lit
